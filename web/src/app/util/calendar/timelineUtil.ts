@@ -63,3 +63,16 @@ export function getGaps(spans: Span[], range: Span): Span[] {
 
   return gaps
 }
+
+// trimLeadingGaps drops the past part of the gaps that have no span before
+// them: there is nothing to tell an uncovered period from missing data.
+export function trimLeadingGaps(
+  gaps: Span[],
+  spans: Span[],
+  now: number,
+): Span[] {
+  const first = Math.min(...spans.map((s) => s.start))
+  return gaps
+    .map((g) => (g.start < first ? { ...g, start: Math.max(g.start, now) } : g))
+    .filter((g) => g.start < g.end)
+}
