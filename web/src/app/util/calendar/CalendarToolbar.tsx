@@ -11,11 +11,11 @@ import { Theme } from '@mui/material/styles'
 import { DateTime } from 'luxon'
 import { getEndOfWeek, getStartOfWeek } from '../luxon-helpers'
 import { useCalendarNavigation } from './hooks'
+import { useURLParam } from '../../actions'
 import LeftIcon from '@mui/icons-material/ChevronLeft'
 import RightIcon from '@mui/icons-material/ChevronRight'
 import CalendarIcon from '@mui/icons-material/CalendarMonth'
 import TimelineIcon from '@mui/icons-material/ViewTimeline'
-import HoursIcon from '@mui/icons-material/CalendarViewWeek'
 
 const useStyles = makeStyles((theme: Theme) => ({
   arrowBtns: {
@@ -26,11 +26,11 @@ const useStyles = makeStyles((theme: Theme) => ({
     paddingBottom: theme.spacing(2),
   },
   layoutBtns: {
-    marginRight: theme.spacing(1),
+    marginRight: theme.spacing(1.75),
     '& .MuiButton-root': {
-      minWidth: 32,
-      paddingLeft: theme.spacing(0.5),
-      paddingRight: theme.spacing(0.5),
+      minWidth: 40,
+      paddingLeft: theme.spacing(1),
+      paddingRight: theme.spacing(1),
     },
   },
 }))
@@ -45,12 +45,8 @@ function ScheduleCalendarToolbar(
   props: ScheduleCalendarToolbarProps,
 ): JSX.Element {
   const classes = useStyles()
-  const {
-    weekly,
-    start,
-    layout,
-    setParams: setNavParams,
-  } = useCalendarNavigation()
+  const { weekly, start, setParams: setNavParams } = useCalendarNavigation()
+  const [timeline, setTimeline] = useURLParam<boolean>('timeline', false)
 
   const getHeader = (): string => {
     if (weekly) {
@@ -83,26 +79,6 @@ function ScheduleCalendarToolbar(
    * If viewing the current month however, show the current
    * week.
    */
-  const getWeekStart = (): string => {
-    // if viewing the current month, show the current week
-    if (DateTime.fromISO(start).month === DateTime.now().month) {
-      return getStartOfWeek().toISODate()
-    }
-
-    // if not on the current month, show the first week of the month
-    return DateTime.fromISO(start).startOf('month').toISODate()
-  }
-
-  // the hours layout only exists for a week
-  const onHoursLayout = (): void => {
-    if (weekly) {
-      setNavParams({ layout: 'hours' })
-      return
-    }
-
-    setNavParams({ weekly: true, start: getWeekStart(), layout: 'hours' })
-  }
-
   const onView = (nextView: ViewType): void => {
     const prevStartMonth = DateTime.fromISO(start).month
     const currMonth = DateTime.now().month
@@ -124,7 +100,6 @@ function ScheduleCalendarToolbar(
     } else {
       setNavParams({
         weekly: false,
-        layout: layout === 'hours' ? '' : layout,
         start: getEndOfWeek(DateTime.fromISO(start))
           .startOf('month')
           .toISODate(),
@@ -204,31 +179,22 @@ function ScheduleCalendarToolbar(
         <Grid container alignItems='center' justifyContent='flex-end'>
           {props.filter}
           <ButtonGroup
-            aria-label='Toggle between Calendar, Hours and Timeline layouts'
+            aria-label='Toggle between Calendar and Timeline layouts'
             className={classes.layoutBtns}
           >
             <Button
               data-cy='show-calendar'
-              disabled={layout === ''}
-              onClick={() => setNavParams({ layout: '' })}
+              disabled={!timeline}
+              onClick={() => setTimeline(false)}
               title='Calendar layout'
               aria-label='Calendar layout'
             >
               <CalendarIcon />
             </Button>
             <Button
-              data-cy='show-hours'
-              disabled={layout === 'hours'}
-              onClick={onHoursLayout}
-              title='Hours layout, a week with every shift placed on the hours'
-              aria-label='Hours layout'
-            >
-              <HoursIcon />
-            </Button>
-            <Button
               data-cy='show-timeline'
-              disabled={layout === 'timeline'}
-              onClick={() => setNavParams({ layout: 'timeline' })}
+              disabled={timeline}
+              onClick={() => setTimeline(true)}
               title='Timeline layout, one row per user'
               aria-label='Timeline layout'
             >
