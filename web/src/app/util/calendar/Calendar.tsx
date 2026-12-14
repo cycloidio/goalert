@@ -152,12 +152,11 @@ export default function Calendar(props: CalendarProps): JSX.Element {
   const theme = useTheme()
 
   const { scheduleID, shifts, temporarySchedules, showScheduleLink } = props
-  const { weekly, start } = useCalendarNavigation()
+  const { weekly, start, layout } = useCalendarNavigation()
   const { setOverrideDialog } = useContext(OverrideDialogContext)
 
   const [activeOnly, setActiveOnly] = useURLParam<boolean>('activeOnly', false)
   const [userFilter, setUserFilter] = useURLParam<string[]>('userFilter', [])
-  const [timeline] = useURLParam<boolean>('timeline', false)
   const resetFilter = useResetURLParams('userFilter', 'activeOnly')
 
   // Shifts are colored per user, or per schedule when showing a single
@@ -323,12 +322,17 @@ export default function Calendar(props: CalendarProps): JSX.Element {
       user: s.user ?? undefined,
     }))
 
-    let filteredShifts: ScheduleCalendarEvent[] = [
-      ...tempSchedules,
-      ...tempSchedShifts,
-      ...overrides,
-      ...onCallShiftEvents,
-    ]
+    // the hours layout only shows who is on call: overrides and temporary
+    // schedules would cover the shifts they result in
+    let filteredShifts: ScheduleCalendarEvent[] =
+      layout === 'hours'
+        ? [...tempSchedShifts, ...onCallShiftEvents]
+        : [
+            ...tempSchedules,
+            ...tempSchedShifts,
+            ...overrides,
+            ...onCallShiftEvents,
+          ]
 
     // if any users in users array, only show the ids present
     if (userFilter.length > 0) {
@@ -416,7 +420,7 @@ export default function Calendar(props: CalendarProps): JSX.Element {
             )
           }
         />
-        {timeline ? (
+        {layout === 'timeline' ? (
           <CalendarTimeline
             events={getCalEvents(shifts, temporarySchedules, props.overrides)}
             start={timelineStart}
@@ -438,6 +442,7 @@ export default function Calendar(props: CalendarProps): JSX.Element {
             views={['month', 'week']}
             view={weekly ? 'week' : 'month'}
             showAllEvents
+            showMultiDayTimes={layout === 'hours'}
             eventPropGetter={eventStyleGetter}
             dayPropGetter={dayStyleGetter}
             onNavigate={() => {}} // stub to hide false console err
