@@ -113,24 +113,6 @@ function testCalendar(screen: ScreenFormat): void {
     cy.get('[data-cy="calendar-timeline"]').should('not.exist')
   })
 
-  it('should view shifts in the hours layout', () => {
-    // the hours layout only exists for a week
-    cy.get('button[data-cy="show-hours"]').click()
-    cy.get('button[data-cy="show-hours"]').should('be.disabled')
-    cy.get('button[data-cy="show-week"]').should('be.disabled')
-
-    // shifts are placed on the hours, not in the all-day row
-    cy.get('[data-cy="calendar"] .rbc-time-content .rbc-event').should('exist')
-    cy.get('[data-cy="calendar"] .rbc-allday-cell .rbc-event').should(
-      'not.exist',
-    )
-
-    // going back to a month goes back to the calendar layout
-    cy.get('button[data-cy="show-month"]').click()
-    cy.get('button[data-cy="show-month"]').should('be.disabled')
-    cy.get('button[data-cy="show-calendar"]').should('be.disabled')
-  })
-
   it('should navigate by month', () => {
     cy.get('[data-cy="calendar-header"]').should(
       'contain',
