@@ -1,4 +1,4 @@
-import { getBar, getGaps, getLanes } from './timelineUtil'
+import { getBar, getGaps, getLanes, trimLeadingGaps } from './timelineUtil'
 
 describe('getBar', () => {
   const range = { start: 100, end: 200 }
@@ -115,5 +115,35 @@ describe('getGaps', () => {
         range,
       ),
     ).toEqual([range])
+  })
+})
+
+describe('trimLeadingGaps', () => {
+  const spans = [{ start: 40, end: 60 }]
+  const gaps = [
+    { start: 0, end: 40 },
+    { start: 60, end: 100 },
+  ]
+
+  it('should drop a past gap that has no span before it', () => {
+    expect(trimLeadingGaps(gaps, spans, 50)).toEqual([{ start: 60, end: 100 }])
+  })
+
+  it('should keep the future part of a gap that has no span before it', () => {
+    expect(trimLeadingGaps(gaps, spans, 10)).toEqual([
+      { start: 10, end: 40 },
+      { start: 60, end: 100 },
+    ])
+  })
+
+  it('should keep past gaps that follow a span', () => {
+    expect(trimLeadingGaps(gaps, spans, 200)).toEqual([{ start: 60, end: 100 }])
+  })
+
+  it('should only keep the future when there are no spans', () => {
+    expect(trimLeadingGaps([{ start: 0, end: 100 }], [], 30)).toEqual([
+      { start: 30, end: 100 },
+    ])
+    expect(trimLeadingGaps([{ start: 0, end: 100 }], [], 200)).toEqual([])
   })
 })

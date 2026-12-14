@@ -12,7 +12,13 @@ import {
   TempSchedShiftEvent,
 } from './Calendar'
 import { getColorKey } from './colors'
-import { getBar, getGaps, getLanes, Span } from './timelineUtil'
+import {
+  getBar,
+  getGaps,
+  getLanes,
+  Span,
+  trimLeadingGaps,
+} from './timelineUtil'
 
 const nameWidth = 140
 const laneHeight = 28
@@ -120,7 +126,8 @@ const useStyles = makeStyles((theme: Theme) => ({
     height: laneHeight,
     lineHeight: `${laneHeight}px`,
     minWidth: 4,
-    padding: theme.spacing(0, 0.75),
+    // no padding, so short shifts keep their real width
+    textIndent: theme.spacing(0.75),
     borderRadius: 4,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -136,13 +143,13 @@ const useStyles = makeStyles((theme: Theme) => ({
   },
   removed: {
     background: hatch(alpha(theme.palette.text.primary, 0.25)),
-    border: `1px solid ${theme.palette.divider}`,
+    boxShadow: `inset 0 0 0 1px ${theme.palette.divider}`,
   },
   gap: {
     background: hatch(alpha(theme.palette.error.main, 0.6)),
     cursor: 'default',
   },
-  tempSched: {
+  strip: {
     position: 'absolute',
     bottom: 0,
     height: 6,
@@ -186,6 +193,7 @@ interface TimelineRow {
   label: string
   shifts: ShiftEvent[]
   removed: OverrideEvent[]
+  added: OverrideEvent[]
 }
 
 interface CalendarTimelineProps {
@@ -200,6 +208,8 @@ interface CalendarTimelineProps {
 
   // showGaps marks the periods when no one is on call
   showGaps: boolean
+
+  loading?: boolean
 
   showScheduleLink?: boolean
 }
@@ -252,7 +262,7 @@ export default function CalendarTimeline(
   const rowsByKey: Record<string, TimelineRow> = {}
   const getRow = (key: string, label: string): TimelineRow => {
     if (!rowsByKey[key]) {
-      rowsByKey[key] = { key, label, shifts: [], removed: [] }
+      rowsByKey[key] = { key, label, shifts: [], removed: [], added: [] }
     }
     return rowsByKey[key]
   }
@@ -264,8 +274,12 @@ export default function CalendarTimeline(
     getRow(getColorKey(e) ?? '', label).shifts.push(e)
   })
   overrides.forEach((e) => {
-    const u = e.override.removeUser
-    if (u) getRow(u.id, u.name).removed.push(e)
+    const { addUser, removeUser } = e.override
+    if (removeUser) {
+      getRow(removeUser.id, removeUser.name).removed.push(e)
+    } else if (addUser) {
+      getRow(addUser.id, addUser.name).added.push(e)
+    }
   })
   const rows = Object.values(rowsByKey).sort((a, b) =>
     a.label.localeCompare(b.label),
@@ -286,9 +300,16 @@ export default function CalendarTimeline(
   const shiftSpans = shifts.map(toSpan)
   const lanes = getLanes(shiftSpans)
   const laneCount = Math.max(1, ...lanes.map((l) => l + 1))
-  const gaps = props.showGaps
-    ? getGaps(shiftSpans, range).filter((g) => g.end - g.start >= minGapMs)
-    : []
+  // past shifts come from the on-call history, which is deleted after a
+  // while: without any shift before it, a past gap may only be missing data
+  const gaps =
+    props.showGaps && !props.loading
+      ? trimLeadingGaps(
+          getGaps(shiftSpans, range),
+          shiftSpans,
+          now.toMillis(),
+        ).filter((g) => g.end - g.start >= minGapMs)
+      : []
 
   // time labels at each handoff, skipping those too close to the previous one
   const labels: number[] = []
@@ -480,7 +501,7 @@ export default function CalendarTimeline(
             return (
               <CalendarEventWrapper key={idx} event={e}>
                 <div
-                  className={classes.tempSched}
+                  className={classes.strip}
                   title={`Temporary Schedule: ${fmtRange(toSpan(e))}`}
                   style={{ left: pct(bar.left), width: pct(bar.width) }}
                 />
@@ -540,6 +561,20 @@ export default function CalendarTimeline(
               </CalendarEventWrapper>
             )
           })}
+          {row.added.map((e, idx) => {
+            const bar = getBar(toSpan(e), range)
+            if (!bar) return null
+            return (
+              <CalendarEventWrapper key={`added-${idx}`} event={e}>
+                <div
+                  className={classes.strip}
+                  data-cy='timeline-added'
+                  title={`Override: ${fmtRange(toSpan(e))}`}
+                  style={{ left: pct(bar.left), width: pct(bar.width) }}
+                />
+              </CalendarEventWrapper>
+            )
+          })}
           {row.shifts.map((e, idx) => {
             // shifts are cut at the end of the queried period
             const continues =
@@ -566,7 +601,7 @@ export default function CalendarTimeline(
         {renderHeader()}
         {renderOnCallRow()}
         {rows.map(renderRow)}
-        {rows.length === 0 && (
+        {rows.length === 0 && !props.loading && (
           <Typography
             className={classes.empty}
             variant='body2'

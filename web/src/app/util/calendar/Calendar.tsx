@@ -426,6 +426,7 @@ export default function Calendar(props: CalendarProps): JSX.Element {
             showGaps={
               Boolean(scheduleID) && userFilter.length === 0 && !activeOnly
             }
+            loading={props.loading}
             showScheduleLink={showScheduleLink}
           />
         ) : (
